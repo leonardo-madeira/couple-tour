@@ -1,5 +1,6 @@
 package com.gableo.coupletour.service;
 
+import com.gableo.coupletour.exception.ConflitoException;
 import com.gableo.coupletour.exception.RecursoNaoEncontradoException;
 import com.gableo.coupletour.exception.RegraNegocioException;
 import com.gableo.coupletour.dto.CasalPageEditDTO;
@@ -146,19 +147,38 @@ public class CasalPageService {
     }
     
     @Transactional
-    public void toggleSeguir(String logadoId, String targetPublicId) {
-        Usuario logado = usuarioRepo.findByPublicId(logadoId)
+    public void seguir(String logadoId, String targetPublicId) {
+        Usuario logado = buscarLogado(logadoId);
+        Relacionamento rel = buscarRelacionamentoSeguivel(logado, targetPublicId);
+
+        if (seguidorRepo.existsByRelacionamentoAndSeguidor(rel, logado)) {
+            throw new ConflitoException("Você já segue este casal.");
+        }
+        seguidorRepo.save(new Seguidor(rel, logado));
+    }
+
+    @Transactional
+    public void deixarDeSeguir(String logadoId, String targetPublicId) {
+        Usuario logado = buscarLogado(logadoId);
+        Relacionamento rel = buscarRelacionamentoSeguivel(logado, targetPublicId);
+
+        Seguidor seguidor = seguidorRepo.findByRelacionamentoAndSeguidor(rel, logado)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Você não segue este casal."));
+        seguidorRepo.delete(seguidor);
+    }
+
+    private Usuario buscarLogado(String logadoId) {
+        return usuarioRepo.findByPublicId(logadoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário logado não encontrado."));
+    }
+
+    private Relacionamento buscarRelacionamentoSeguivel(Usuario logado, String targetPublicId) {
         Relacionamento rel = vinculacaoService.getRelacionamentoAtivo(targetPublicId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("O usuário não está em um relacionamento ativo."));
-        
+
         if (rel.getUsuarioA().getId().equals(logado.getId()) || rel.getUsuarioB().getId().equals(logado.getId())) {
             throw new RegraNegocioException("Você não pode seguir seu próprio relacionamento.");
         }
-
-        seguidorRepo.findByRelacionamentoAndSeguidor(rel, logado).ifPresentOrElse(
-            seguidorRepo::delete,
-            () -> seguidorRepo.save(new Seguidor(rel, logado))
-        );
+        return rel;
     }
 }

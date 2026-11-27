@@ -1,5 +1,6 @@
 package com.gableo.coupletour.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.springframework.web.multipart.MultipartFile;
 
 public class CasalPageEditDTO {
@@ -12,6 +13,7 @@ public class CasalPageEditDTO {
     private String label2;
     private String label3;
 
+    @JsonIgnore
     public MultipartFile getFotoPerfil() { return fotoPerfil; }
     public void setFotoPerfil(MultipartFile fotoPerfil) { this.fotoPerfil = fotoPerfil; }
     public String getResposta1() { return resposta1; }

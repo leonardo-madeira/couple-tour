@@ -1,15 +1,25 @@
 package com.gableo.coupletour.controller;
 
 import com.gableo.coupletour.dto.CasalPageEditDTO;
+import com.gableo.coupletour.dto.CasalPageViewDTO;
 import com.gableo.coupletour.service.CasalPageService;
-import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 
-@Controller
-@RequestMapping("/casal")
+import java.io.IOException;
+
+@RestController
+@RequestMapping("/api/casais")
 public class CasalPageController {
 
     private final CasalPageService casalPageService;
@@ -18,68 +28,40 @@ public class CasalPageController {
         this.casalPageService = casalPageService;
     }
 
-    @GetMapping("/meu-perfil")
-    public String redirecionarMeuPerfil(HttpServletRequest request) {
-        String logadoId = (String) request.getAttribute("usuarioId");
-        return "redirect:/casal/" + logadoId;
+    @GetMapping("/me")
+    public CasalPageViewDTO meuPerfil(@RequestAttribute("usuarioId") String usuarioId) {
+        return casalPageService.carregarPerfilPublico(usuarioId, usuarioId);
     }
 
-    @GetMapping("/editar")
-    public String editarPerfil(HttpServletRequest request, Model model) {
-        String publicId = (String) request.getAttribute("usuarioId");
-        try {
-            CasalPageEditDTO dto = casalPageService.carregarDadosEdicao(publicId);
-            model.addAttribute("editDTO", dto);
-            return "casal-editar";
-        } catch (IllegalArgumentException e) {
-            return "redirect:/vinculacao";
-        }
+    @GetMapping("/me/respostas")
+    public CasalPageEditDTO minhasRespostas(@RequestAttribute("usuarioId") String usuarioId) {
+        return casalPageService.carregarDadosEdicao(usuarioId);
+    }
+
+    @PutMapping(value = "/me/respostas", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public CasalPageEditDTO salvarRespostas(@RequestAttribute("usuarioId") String usuarioId,
+                                            @ModelAttribute CasalPageEditDTO dto) throws IOException {
+        casalPageService.salvarRespostas(usuarioId, dto);
+        return casalPageService.carregarDadosEdicao(usuarioId);
     }
 
     @GetMapping("/{publicId}")
-    public String verPerfil(@PathVariable String publicId, HttpServletRequest request, Model model) {
-        String logadoId = (String) request.getAttribute("usuarioId");
-        try {
-            com.gableo.coupletour.dto.CasalPageViewDTO view = casalPageService.carregarPerfilPublico(publicId, logadoId);
-            model.addAttribute("perfil", view);
-            model.addAttribute("logadoPublicId", logadoId);
-            model.addAttribute("publicId", publicId);
-
-            if (view.isPodeEditarA() || view.isPodeEditarB()) {
-                CasalPageEditDTO editDTO = casalPageService.carregarDadosEdicao(logadoId);
-                model.addAttribute("editDTO", editDTO);
-            }
-
-            return "casal-perfil";
-        } catch (IllegalArgumentException e) {
-            model.addAttribute("erro", e.getMessage());
-            return "feed"; 
-        }
+    public CasalPageViewDTO verPerfil(@RequestAttribute("usuarioId") String usuarioId,
+                                      @PathVariable String publicId) {
+        return casalPageService.carregarPerfilPublico(publicId, usuarioId);
     }
 
-    @PostMapping("/editar")
-    public String salvarPerfil(@ModelAttribute CasalPageEditDTO dto,
-                               HttpServletRequest request,
-                               RedirectAttributes redirectAttributes) {
-        String publicId = (String) request.getAttribute("usuarioId");
-        try {
-            casalPageService.salvarRespostas(publicId, dto);
-            redirectAttributes.addFlashAttribute("sucesso", "Perfil atualizado com sucesso!");
-            return "redirect:/casal/" + publicId;
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("erro", "Erro ao salvar perfil: " + e.getMessage());
-            return "redirect:/casal/editar";
-        }
+    @PostMapping("/{publicId}/seguidores")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void seguir(@RequestAttribute("usuarioId") String usuarioId,
+                       @PathVariable String publicId) {
+        casalPageService.seguir(usuarioId, publicId);
     }
-    
-    @PostMapping("/{publicId}/seguir")
-    public String toggleSeguir(@PathVariable String publicId, HttpServletRequest request, RedirectAttributes redirectAttributes) {
-        String logadoId = (String) request.getAttribute("usuarioId");
-        try {
-            casalPageService.toggleSeguir(logadoId, publicId);
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("erro", e.getMessage());
-        }
-        return "redirect:/casal/" + publicId;
+
+    @DeleteMapping("/{publicId}/seguidores")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deixarDeSeguir(@RequestAttribute("usuarioId") String usuarioId,
+                               @PathVariable String publicId) {
+        casalPageService.deixarDeSeguir(usuarioId, publicId);
     }
 }
