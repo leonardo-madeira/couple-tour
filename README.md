@@ -43,11 +43,11 @@ A entidade Relacionamento mantém explicitamente o relacionamento entre dois obj
 
 ## 5. Camada de Transferência (DTOs e Projeções)
 
-Os Data Transfer Objects (DTOs) isolam e protegem as entidades mapeadas do banco de dados do contato direto com a camada de controladores e visualizações web.
+Os Data Transfer Objects (DTOs) isolam e protegem as entidades mapeadas do banco de dados do contato direto com a camada de controladores e com as respostas JSON da API.
 
 A camada adota "Projections" nativas providas pelo ecossistema Spring Data JPA. Interfaces arquitetadas como FeedProjection e CasalSeguidoProjection definem apenas métodos "getter". Ao executar as junções pesadas nos repositórios, a interface do Hibernate converte os dados literais selecionados diretamente em instâncias concretas destas interfaces. Isso elimina a necessidade de inicializar as entidades base e injetá-las em construtores de DTOs manualmente.
 
-Classes de manipulação complexa como CasalPageViewDTO funcionam como agregadores pesados. O CasalPageViewDTO transporta simultaneamente dados individuais do usuário A, do usuário B, dados de acompanhamento de seguidores e coleções de projeções utilizadas para renderizar blocos dinâmicos da interface web.
+Classes de manipulação complexa como CasalPageViewDTO funcionam como agregadores pesados. O CasalPageViewDTO transporta simultaneamente dados individuais do usuário A, do usuário B, dados de acompanhamento de seguidores e coleções de projeções serializadas diretamente na resposta JSON.
 
 ## 6. Camada de Acesso a Dados (Repositórios)
 
@@ -131,7 +131,7 @@ Processo de Vincular e Desvincular:
 O aplicativo atrela o início de conexões utilizando o algoritmo JWT assinado pelo serviço local, transmutando a chave do remetente em um pacote assinado. O destinatário engatilha a quebra do pacote através da rota associada. A verificação procede pela checagem de parcerias existentes. Em caso afirmativo a relação é atualizada para ativa. O processo de desvincular engatilha o sinal inverso no relacionamento, inabilitando instantaneamente as projeções conjuntas via consultas filtradas condicionalmente em toda a extensão do Repositório central de avaliações.
 
 Processo de Avaliação de Múltiplos Arquivos:
-A submissão flui desde formulários estáticos, sendo mapeada automaticamente em vetores de objetos MultipartFile pelo manipulador do controlador. Fotos marcadas explicitamente para exclusão pela interface são enviadas paralelamente através de propriedades contendo arrays de strings lógicas de deleção. O Serviço analisa os subconjuntos de entrada, efetua comandos locais de deleção em banco e simultaneamente executa requisições remotas (via SDK próprio ativado por credenciais ambientais providas via base64 decodificada em tempo real) para provisionar os novos arquivos na nuvem.
+A submissão chega como `multipart/form-data` e é mapeada automaticamente em vetores de objetos MultipartFile pelo manipulador do controlador. Fotos marcadas explicitamente para exclusão pelo cliente são enviadas paralelamente através de propriedades contendo arrays de strings lógicas de deleção. O Serviço analisa os subconjuntos de entrada, efetua comandos locais de deleção em banco e simultaneamente executa requisições remotas (via SDK próprio ativado por credenciais ambientais providas via base64 decodificada em tempo real) para provisionar os novos arquivos na nuvem.
 
 Processo de Visibilidade e Segurança:
-Os posts possuem atributos nulos validados por coalescências manuais em SpEL nas páginas HTML. Um atributo omisso representa validação irrestrita. Atributos registrados como falsos nas postagens isolam completamente as ocorrências da exibição em consultas públicas, retendo-as contudo nas consultas exclusivas limitadas ao espaço reservado de navegação do relacionamento atrelado ao usuário.
+O atributo `postVisibility` assume `true` por padrão. Um atributo omisso representa validação irrestrita. Atributos registrados como falsos nas postagens isolam completamente as ocorrências da exibição em consultas públicas, retendo-as contudo nas consultas exclusivas limitadas ao espaço reservado de navegação do relacionamento atrelado ao usuário.
