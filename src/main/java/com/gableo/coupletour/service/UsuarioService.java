@@ -1,6 +1,7 @@
 package com.gableo.coupletour.service;
 
 import com.gableo.coupletour.dto.UsuarioCadastroDTO;
+import com.gableo.coupletour.dto.UsuarioResponseDTO;
 import com.gableo.coupletour.model.Pronome;
 import com.gableo.coupletour.model.Usuario;
 import com.gableo.coupletour.repository.PronomeRepository;
@@ -49,6 +50,13 @@ public class UsuarioService {
         usuario.setUniqueToken(uniqueToken);
 
         return usuarioRepository.save(usuario);
+    }
+
+    @Transactional(readOnly = true)
+    public UsuarioResponseDTO buscarPorPublicId(String publicId) {
+        return usuarioRepository.findByPublicId(publicId)
+                .map(UsuarioResponseDTO::from)
+                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
     }
 
     private String gerarUniqueTokenUnico() {
