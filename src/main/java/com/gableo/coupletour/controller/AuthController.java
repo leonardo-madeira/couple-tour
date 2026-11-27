@@ -1,60 +1,43 @@
 package com.gableo.coupletour.controller;
 
 import com.gableo.coupletour.dto.AuthDTO;
+import com.gableo.coupletour.dto.TokenDTO;
+import com.gableo.coupletour.dto.UsuarioCadastroDTO;
+import com.gableo.coupletour.model.Usuario;
 import com.gableo.coupletour.service.AuthService;
-import jakarta.servlet.http.Cookie;
-import jakarta.servlet.http.HttpServletResponse;
+import com.gableo.coupletour.service.JwtService;
+import com.gableo.coupletour.service.UsuarioService;
 import jakarta.validation.Valid;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.validation.BindingResult;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 
-@Controller
-@RequestMapping("/login")
+@RestController
+@RequestMapping("/api/auth")
 public class AuthController {
 
     private final AuthService authService;
+    private final UsuarioService usuarioService;
+    private final JwtService jwtService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, UsuarioService usuarioService, JwtService jwtService) {
         this.authService = authService;
+        this.usuarioService = usuarioService;
+        this.jwtService = jwtService;
     }
 
-    @GetMapping
-    public String exibirFormulario(Model model) {
-        if (!model.containsAttribute("auth")) {
-            model.addAttribute("auth", new AuthDTO());
-        }
-        return "login";
+    @PostMapping("/login")
+    public TokenDTO autenticar(@Valid @RequestBody AuthDTO dto) {
+        return TokenDTO.bearer(authService.autenticar(dto));
     }
 
-    @PostMapping
-    public String autenticar(@Valid @ModelAttribute("auth") AuthDTO dto,
-                             BindingResult bindingResult,
-                             HttpServletResponse response,
-                             Model model) {
-
-        if (bindingResult.hasErrors()) {
-            return "login";
-        }
-
-        try {
-            String token = authService.autenticar(dto);
-
-            Cookie cookie = new Cookie("JWT-TOKEN", token);
-            cookie.setHttpOnly(true);
-            cookie.setPath("/");
-            cookie.setMaxAge(86400);
-
-            response.addCookie(cookie);
-
-            return "redirect:/feed";
-        } catch (IllegalArgumentException e) {
-            model.addAttribute("erro", e.getMessage());
-            return "login";
-        }
+    @PostMapping("/cadastro")
+    @ResponseStatus(HttpStatus.CREATED)
+    public TokenDTO cadastrar(@Valid @RequestBody UsuarioCadastroDTO dto) {
+        Usuario usuario = usuarioService.cadastrar(dto);
+        return TokenDTO.bearer(jwtService.gerarToken(usuario));
     }
 }
