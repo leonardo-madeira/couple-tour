@@ -1,5 +1,8 @@
 package com.gableo.coupletour.service;
 
+import com.gableo.coupletour.exception.ConflitoException;
+import com.gableo.coupletour.exception.RecursoNaoEncontradoException;
+import com.gableo.coupletour.exception.RegraNegocioException;
 import com.gableo.coupletour.dto.PostagemDTO;
 import com.gableo.coupletour.model.AvaliacaoIndividual;
 import com.gableo.coupletour.model.FotoAvaliacaoIndividual;
@@ -43,16 +46,16 @@ public class PostagemService {
     @Transactional
     public void criarPostagem(String usuarioPublicId, PostagemDTO dto) throws IOException {
         Usuario usuario = usuarioRepo.findByPublicId(usuarioPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
 
         Relacionamento relacionamento = vinculacaoService.getRelacionamentoAtivo(usuarioPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("Você precisa estar em um relacionamento para postar."));
+                .orElseThrow(() -> new RegraNegocioException("Você precisa estar em um relacionamento para postar."));
 
         Lugar lugar = lugarRepo.findById(dto.getLugarId())
-                .orElseThrow(() -> new IllegalArgumentException("Lugar não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Lugar não encontrado."));
 
         if (avaliacaoRepo.existsByRelacionamentoIdAndUsuarioIdAndLugarId(relacionamento.getId(), usuario.getId(), lugar.getId())) {
-            throw new IllegalArgumentException("Você já avaliou este lugar neste relacionamento.");
+            throw new ConflitoException("Você já avaliou este lugar neste relacionamento.");
         }
 
         AvaliacaoIndividual avaliacao = new AvaliacaoIndividual();
@@ -90,12 +93,12 @@ public class PostagemService {
 
     public PostagemDTO carregarParaEdicao(String usuarioPublicId, Long lugarId) {
         Usuario usuario = usuarioRepo.findByPublicId(usuarioPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
         Relacionamento rel = vinculacaoService.getRelacionamentoAtivo(usuarioPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("Relacionamento não encontrado."));
+                .orElseThrow(() -> new RegraNegocioException("Relacionamento não encontrado."));
 
         AvaliacaoIndividual avaliacao = avaliacaoRepo.findByRelacionamentoIdAndUsuarioIdAndLugarId(rel.getId(), usuario.getId(), lugarId)
-                .orElseThrow(() -> new IllegalArgumentException("Avaliação não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Avaliação não encontrada."));
 
         PostagemDTO dto = new PostagemDTO();
         dto.setLugarId(lugarId);
@@ -113,12 +116,12 @@ public class PostagemService {
     @Transactional
     public void atualizarPostagem(String usuarioPublicId, Long lugarId, PostagemDTO dto) throws IOException {
         Usuario usuario = usuarioRepo.findByPublicId(usuarioPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
         Relacionamento rel = vinculacaoService.getRelacionamentoAtivo(usuarioPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("Relacionamento não encontrado."));
+                .orElseThrow(() -> new RegraNegocioException("Relacionamento não encontrado."));
 
         AvaliacaoIndividual avaliacao = avaliacaoRepo.findByRelacionamentoIdAndUsuarioIdAndLugarId(rel.getId(), usuario.getId(), lugarId)
-                .orElseThrow(() -> new IllegalArgumentException("Avaliação não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Avaliação não encontrada."));
 
         avaliacao.setNotaPergunta1(dto.getNota1());
         avaliacao.setNotaPergunta2(dto.getNota2());
@@ -152,12 +155,12 @@ public class PostagemService {
     @Transactional
     public void deletarPostagem(String usuarioPublicId, Long lugarId) {
         Usuario usuario = usuarioRepo.findByPublicId(usuarioPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
         Relacionamento rel = vinculacaoService.getRelacionamentoAtivo(usuarioPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("Relacionamento não encontrado."));
+                .orElseThrow(() -> new RegraNegocioException("Relacionamento não encontrado."));
 
         AvaliacaoIndividual avaliacao = avaliacaoRepo.findByRelacionamentoIdAndUsuarioIdAndLugarId(rel.getId(), usuario.getId(), lugarId)
-                .orElseThrow(() -> new IllegalArgumentException("Avaliação não encontrada."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Avaliação não encontrada."));
 
         avaliacaoRepo.delete(avaliacao);
     }

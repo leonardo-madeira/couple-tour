@@ -1,5 +1,6 @@
 package com.gableo.coupletour.service;
 
+import com.gableo.coupletour.exception.CredenciaisInvalidasException;
 import com.gableo.coupletour.dto.AuthDTO;
 import com.gableo.coupletour.model.Usuario;
 import com.gableo.coupletour.repository.UsuarioRepository;
@@ -22,10 +23,10 @@ public class AuthService {
 
     public String autenticar(AuthDTO dto) {
         Usuario usuario = usuarioRepository.findByEmail(dto.getEmail())
-                .orElseThrow(() -> new IllegalArgumentException("E-mail ou senha inválidos."));
+                .orElseThrow(() -> new CredenciaisInvalidasException("E-mail ou senha inválidos."));
 
         if (!passwordEncoder.matches(dto.getSenha(), usuario.getSenhaHash())) {
-            throw new IllegalArgumentException("E-mail ou senha inválidos.");
+            throw new CredenciaisInvalidasException("E-mail ou senha inválidos.");
         }
 
         return jwtService.gerarToken(usuario);

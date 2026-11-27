@@ -1,5 +1,8 @@
 package com.gableo.coupletour.service;
 
+import com.gableo.coupletour.exception.ConflitoException;
+import com.gableo.coupletour.exception.RecursoNaoEncontradoException;
+import com.gableo.coupletour.exception.RegraNegocioException;
 import com.gableo.coupletour.model.Relacionamento;
 import com.gableo.coupletour.model.Usuario;
 import com.gableo.coupletour.repository.RelacionamentoRepository;
@@ -21,21 +24,21 @@ public class VinculacaoService {
     @Transactional
     public void vincular(String userPublicId, String tokenParceiro) {
         Usuario usuarioA = usuarioRepository.findByPublicId(userPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
 
         if (usuarioA.getUniqueToken().equalsIgnoreCase(tokenParceiro)) {
-            throw new IllegalArgumentException("Você não pode se vincular a si mesmo.");
+            throw new RegraNegocioException("Você não pode se vincular a si mesmo.");
         }
 
         Usuario usuarioB = usuarioRepository.findByUniqueToken(tokenParceiro)
-                .orElseThrow(() -> new IllegalArgumentException("Token do parceiro(a) não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Token do parceiro(a) não encontrado."));
 
         if (relacionamentoRepository.existsAtivoByUser(usuarioA)) {
-            throw new IllegalArgumentException("Você já possui um relacionamento ativo.");
+            throw new ConflitoException("Você já possui um relacionamento ativo.");
         }
 
         if (relacionamentoRepository.existsAtivoByUser(usuarioB)) {
-            throw new IllegalArgumentException("O(a) parceiro(a) já possui um relacionamento ativo.");
+            throw new ConflitoException("O(a) parceiro(a) já possui um relacionamento ativo.");
         }
 
         Relacionamento rel = new Relacionamento();
@@ -58,7 +61,7 @@ public class VinculacaoService {
     @Transactional
     public void desvincular(String userPublicId) {
         Relacionamento rel = getRelacionamentoAtivo(userPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("Você não possui um relacionamento ativo para desvincular."));
+                .orElseThrow(() -> new RegraNegocioException("Você não possui um relacionamento ativo para desvincular."));
         rel.setRelacionamentoAtivo(false);
         relacionamentoRepository.save(rel);
     }

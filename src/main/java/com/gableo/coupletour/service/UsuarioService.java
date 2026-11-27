@@ -1,5 +1,8 @@
 package com.gableo.coupletour.service;
 
+import com.gableo.coupletour.exception.ConflitoException;
+import com.gableo.coupletour.exception.RecursoNaoEncontradoException;
+import com.gableo.coupletour.exception.RegraNegocioException;
 import com.gableo.coupletour.dto.UsuarioCadastroDTO;
 import com.gableo.coupletour.dto.UsuarioResponseDTO;
 import com.gableo.coupletour.model.Pronome;
@@ -32,11 +35,11 @@ public class UsuarioService {
     @Transactional
     public Usuario cadastrar(UsuarioCadastroDTO dto) {
         if (usuarioRepository.existsByEmail(dto.getEmail())) {
-            throw new IllegalArgumentException("E-mail já cadastrado no sistema.");
+            throw new ConflitoException("E-mail já cadastrado no sistema.");
         }
 
         Pronome pronome = pronomeRepository.findById(dto.getPronomeId())
-                .orElseThrow(() -> new IllegalArgumentException("Pronome inválido."));
+                .orElseThrow(() -> new RegraNegocioException("Pronome inválido."));
 
         String senhaHash = passwordEncoder.encode(dto.getSenha());
         String uniqueToken = gerarUniqueTokenUnico();
@@ -56,7 +59,7 @@ public class UsuarioService {
     public UsuarioResponseDTO buscarPorPublicId(String publicId) {
         return usuarioRepository.findByPublicId(publicId)
                 .map(UsuarioResponseDTO::from)
-                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
     }
 
     private String gerarUniqueTokenUnico() {

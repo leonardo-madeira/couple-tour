@@ -1,5 +1,7 @@
 package com.gableo.coupletour.service;
 
+import com.gableo.coupletour.exception.RecursoNaoEncontradoException;
+import com.gableo.coupletour.exception.RegraNegocioException;
 import com.gableo.coupletour.dto.CasalPageEditDTO;
 import com.gableo.coupletour.model.CasalPageRespostas;
 import com.gableo.coupletour.model.Relacionamento;
@@ -39,7 +41,7 @@ public class CasalPageService {
 
     public CasalPageEditDTO carregarDadosEdicao(String publicIdLogado) {
         Relacionamento rel = vinculacaoService.getRelacionamentoAtivo(publicIdLogado)
-                .orElseThrow(() -> new IllegalArgumentException("Você não está em um relacionamento."));
+                .orElseThrow(() -> new RegraNegocioException("Você não está em um relacionamento."));
 
         Usuario eu = usuarioRepo.findByPublicId(publicIdLogado).get();
         Usuario parceiro = rel.getUsuarioA().getId().equals(eu.getId()) ? rel.getUsuarioB() : rel.getUsuarioA();
@@ -65,7 +67,7 @@ public class CasalPageService {
     @Transactional
     public void salvarRespostas(String publicIdLogado, CasalPageEditDTO dto) throws IOException {
         Relacionamento rel = vinculacaoService.getRelacionamentoAtivo(publicIdLogado)
-                .orElseThrow(() -> new IllegalArgumentException("Você não está em um relacionamento."));
+                .orElseThrow(() -> new RegraNegocioException("Você não está em um relacionamento."));
 
         Usuario eu = usuarioRepo.findByPublicId(publicIdLogado).get();
 
@@ -88,10 +90,10 @@ public class CasalPageService {
 
     public com.gableo.coupletour.dto.CasalPageViewDTO carregarPerfilPublico(String targetPublicId, String logadoPublicId) {
         Usuario targetUser = usuarioRepo.findByPublicId(targetPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
 
         Relacionamento rel = vinculacaoService.getRelacionamentoAtivo(targetPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("O usuário não está em um relacionamento ativo."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("O usuário não está em um relacionamento ativo."));
 
         Usuario userA = rel.getUsuarioA();
         Usuario userB = rel.getUsuarioB();
@@ -146,12 +148,12 @@ public class CasalPageService {
     @Transactional
     public void toggleSeguir(String logadoId, String targetPublicId) {
         Usuario logado = usuarioRepo.findByPublicId(logadoId)
-                .orElseThrow(() -> new IllegalArgumentException("Usuário logado não encontrado."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário logado não encontrado."));
         Relacionamento rel = vinculacaoService.getRelacionamentoAtivo(targetPublicId)
-                .orElseThrow(() -> new IllegalArgumentException("O usuário não está em um relacionamento ativo."));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("O usuário não está em um relacionamento ativo."));
         
         if (rel.getUsuarioA().getId().equals(logado.getId()) || rel.getUsuarioB().getId().equals(logado.getId())) {
-            throw new IllegalArgumentException("Você não pode seguir seu próprio relacionamento.");
+            throw new RegraNegocioException("Você não pode seguir seu próprio relacionamento.");
         }
 
         seguidorRepo.findByRelacionamentoAndSeguidor(rel, logado).ifPresentOrElse(
