@@ -1,11 +1,14 @@
 package com.gableo.coupletour.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.web.multipart.MultipartFile;
 import java.math.BigDecimal;
 import java.util.List;
 
 public class PostagemDTO {
 
+    @NotNull(message = "Lugar é obrigatório")
     private Long lugarId;
     private BigDecimal nota1;
     private BigDecimal nota2;
@@ -29,6 +32,7 @@ public class PostagemDTO {
     public void setDescricao(String descricao) { this.descricao = descricao; }
     public Boolean getPostVisibility() { return postVisibility; }
     public void setPostVisibility(Boolean postVisibility) { this.postVisibility = postVisibility; }
+    @JsonIgnore
     public List<MultipartFile> getFotos() { return fotos; }
     public void setFotos(List<MultipartFile> fotos) { this.fotos = fotos; }
 
