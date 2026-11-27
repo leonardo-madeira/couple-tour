@@ -1,13 +1,17 @@
 package com.gableo.coupletour.filter;
 
+import com.gableo.coupletour.dto.ApiErrorDTO;
 import com.gableo.coupletour.service.JwtService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 
@@ -15,20 +19,20 @@ import java.io.IOException;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final ObjectMapper objectMapper;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, ObjectMapper objectMapper) {
         this.jwtService = jwtService;
+        this.objectMapper = objectMapper;
     }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String uri = request.getRequestURI();
-        return uri.startsWith("/login") || 
-               uri.startsWith("/cadastro") || 
-               uri.startsWith("/css") || 
-               uri.startsWith("/js") || 
-               uri.startsWith("/img") ||
-               uri.equals("/favicon.ico");
+        return !uri.startsWith("/api/")
+                || uri.startsWith("/api/auth/")
+                || HttpMethod.OPTIONS.matches(request.getMethod())
+                || (HttpMethod.GET.matches(request.getMethod()) && uri.equals("/api/pronomes"));
     }
 
     @Override
@@ -37,7 +41,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = extrairToken(request);
 
         if (token == null) {
-            response.sendRedirect("/login");
+            responderNaoAutorizado(response, "Token de autenticação ausente.");
             return;
         }
 
@@ -49,7 +53,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             request.setAttribute("usuarioPronome", claims.get("pronome"));
             request.setAttribute("usuarioUniqueToken", claims.get("unique_token"));
         } catch (Exception e) {
-            response.sendRedirect("/login");
+            responderNaoAutorizado(response, "Token inválido ou expirado.");
             return;
         }
 
@@ -57,20 +61,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private String extrairToken(HttpServletRequest request) {
-        Cookie[] cookies = request.getCookies();
-        if (cookies != null) {
-            for (Cookie cookie : cookies) {
-                if ("JWT-TOKEN".equals(cookie.getName())) {
-                    return cookie.getValue();
-                }
-            }
-        }
-
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             return authHeader.substring(7);
         }
-
         return null;
+    }
+
+    private void responderNaoAutorizado(HttpServletResponse response, String mensagem) throws IOException {
+        HttpStatus status = HttpStatus.UNAUTHORIZED;
+        response.setStatus(status.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        response.setHeader("WWW-Authenticate", "Bearer");
+        objectMapper.writeValue(response.getWriter(), ApiErrorDTO.of(status.value(), status.getReasonPhrase(), mensagem));
     }
 }
