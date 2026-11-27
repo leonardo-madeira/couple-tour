@@ -8,7 +8,7 @@ Autores:
 
 ## 1. Arquitetura Geral
 
-O sistema CoupleTour adota a arquitetura MVC clássica baseada no framework Spring Boot. A aplicação opera de maneira monolítica, realizando renderização de páginas do lado do servidor via Thymeleaf. A infraestrutura de persistência apoia-se em banco de dados relacional MySQL. Arquivos binários são processados na aplicação e armazenados permanentemente no serviço Google Cloud Storage.
+O sistema CoupleTour é uma API REST construída com Spring Boot. Todas as rotas ficam sob o prefixo `/api` e trocam dados em JSON. O envio de fotos usa `multipart/form-data`. A aplicação não renderiza páginas: qualquer cliente (web, mobile) consome a API de forma independente. A persistência usa um banco de dados relacional MySQL. Arquivos binários são armazenados no Google Cloud Storage.
 
 ## 2. Estrutura do Banco de Dados
 
@@ -25,11 +25,13 @@ Tabelas fundamentais:
 
 ## 3. Autenticação e Segurança
 
-A barreira de segurança funciona inteiramente sem uso das bibliotecas do Spring Security, operando através de implementações manuais de manipulação de cookies e tokens JWT.
+A autenticação não usa Spring Security. Ela é feita por tokens JWT emitidos pelo `JwtService`.
 
-O componente central de autenticação é a classe JwtAuthFilter, que implementa a interface Filter nativa do pacote servlet. Todas as requisições HTTP interceptadas são submetidas a inspeções de cabeçalhos e verificação de presença do cookie "jwt_token". Quando o token está presente, o filtro submete a assinatura do token ao JwtService. Caso o artefato criptográfico seja atestado como válido e não expirado, o filtro insere o atributo "usuarioId" diretamente na requisição corrente. 
+O cliente obtém o token em `POST /api/auth/login` ou `POST /api/auth/cadastro` e o envia nas requisições seguintes pelo cabeçalho `Authorization: Bearer <token>`.
 
-Rotas estáticas e páginas de inicialização pública estão isentas da interceptação através de lógicas condicionais que verificam URIs conhecidas antes de engatilhar o redirecionamento forçado para a raiz do domínio.
+O `JwtAuthenticationFilter` intercepta todas as rotas `/api/**`, exceto `/api/auth/**`, `GET /api/pronomes` e requisições `OPTIONS`. Com um token válido, o filtro coloca o atributo `usuarioId` na requisição, e os controladores o leem via `@RequestAttribute`. Se o token estiver ausente, for inválido ou estiver expirado, o filtro responde `401` com o corpo de erro padrão.
+
+O CORS de `/api/**` é configurado pela propriedade `app.cors.allowed-origins`.
 
 ## 4. Camada de Entidades (Modelos)
 
@@ -65,21 +67,63 @@ A classe PostagemService orquestra gravações de dados interdependentes. O flux
 
 A classe VinculacaoService gerencia as máquinas de estado de relacionamentos. Produz chaves criptografadas de convite, valida expirações parciais e muda definitivamente o estado booleano de vinculação ativa que dita a visibilidade global do casal nos feeds principais.
 
-## 8. Camada de Rotas e Apresentação (Controladores)
+## 8. Camada de Rotas (Controladores REST)
 
-Os Controladores injetam dependências estritas das classes de Serviço. Nenhuma classe final da categoria Controller detém referências diretas para interfaces da categoria Repository, assegurando o princípio MVC clássico e mitigando fugas lógicas.
+Os controladores são `@RestController`, recebem DTOs validados com `@Valid` e delegam toda a regra de negócio aos serviços. Eles respondem com o status HTTP adequado: `201` na criação, `204` em remoções e ações sem corpo.
 
-Anotações de mapeamento explícitas diferenciam requisições GET, POST, PUT e DELETE. Todos os Controladores compartilham da assinatura nativa de métodos contendo parâmetros HttpServletRequest para recuperar chaves injetadas e RedirectAttributes para gerar atributos voláteis de vida curta empregados em mensagens de alertas web interativos.
+| Método | Rota | Descrição |
+|---|---|---|
+| POST | `/api/auth/cadastro` | Cadastra usuário e devolve o token (`201`) |
+| POST | `/api/auth/login` | Autentica e devolve o token |
+| GET | `/api/usuarios/me` | Dados do usuário autenticado |
+| GET | `/api/pronomes` | Lista pronomes (pública) |
+| GET | `/api/categorias` | Lista categorias |
+| GET | `/api/lugares?busca=` | Lista lugares, com filtro opcional por nome/categoria |
+| GET | `/api/feed?categoriaId=` | Feed geral ou por categoria |
+| GET | `/api/vinculacao` | Status do vínculo e token único do usuário |
+| POST | `/api/vinculacao` | Vincula ao parceiro pelo `tokenParceiro` (`201`) |
+| DELETE | `/api/vinculacao` | Desfaz o relacionamento ativo (`204`) |
+| POST | `/api/postagens` | Cria avaliação (multipart: `lugarId`, `nota1..4`, `descricao`, `postVisibility`, `fotos`) (`201`) |
+| GET | `/api/postagens/{lugarId}` | Avaliação do usuário para o lugar |
+| PUT | `/api/postagens/{lugarId}` | Atualiza avaliação (multipart, aceita `fotosRemovidas`) |
+| DELETE | `/api/postagens/{lugarId}` | Remove avaliação (`204`) |
+| GET | `/api/casais/me` | Perfil do próprio casal |
+| GET | `/api/casais/me/respostas` | Respostas e perguntas do perfil para edição |
+| PUT | `/api/casais/me/respostas` | Salva respostas e foto de perfil (multipart: `resposta1..3`, `fotoPerfil`) |
+| GET | `/api/casais/{publicId}` | Perfil público de um casal |
+| POST | `/api/casais/{publicId}/seguidores` | Segue o casal (`204`) |
+| DELETE | `/api/casais/{publicId}/seguidores` | Deixa de seguir o casal (`204`) |
 
-A arquitetura do Spring foi reconfigurada via arquivo de propriedades para aceitar o HiddenHttpMethodFilter. Isso permite o processamento de atualizações e remoções via protocolo HTTP restrito, oriundos de formulários HTML elementares que injetam entradas escondidas simulando a intenção de transição de estado.
+## 9. Tratamento de Erros
 
-## 9. Visão e Frontend (Thymeleaf)
+O `GlobalExceptionHandler` (`@RestControllerAdvice`) centraliza o tratamento de erros. Todo erro segue o mesmo formato:
 
-A interface baseia-se em templates da linguagem Thymeleaf instalados localmente sob a pasta de recursos estáticos.
+```json
+{
+  "timestamp": "2026-11-27T12:00:00Z",
+  "status": 409,
+  "erro": "Conflict",
+  "mensagem": "Você já possui um relacionamento ativo.",
+  "campos": null
+}
+```
 
-Estruturas lógicas como o atributo "th:if" avaliam dados complexos transitados pelo Model, ocultando e exibindo botões cruciais dependendo das flags de permissão calculadas dinamicamente nos DTOs. Funções da biblioteca "strings" integrada ao Thymeleaf cortam porções e realizam formatações de data e hora em memória durante o processo de geração da string de resposta HTML, reduzindo a carga do banco de dados na conversão fuso horária do formato universal UTC.
+Os serviços lançam exceções de domínio, todas filhas de `ApiException`, e cada uma carrega o seu status:
 
-Formulários são desenhados em HTML5 padrão submetendo pacotes URL encoded ou multipartes dependendo do transporte fotográfico. Elementos estilizados empregam diretamente bibliotecas externas contendo sistemas de grid pré compilados e manipuladores visuais embutidos localmente no escopo do documento via propriedades customizadas no CSS.
+| Exceção | Status |
+|---|---|
+| `RecursoNaoEncontradoException` | 404 |
+| `ConflitoException` | 409 |
+| `RegraNegocioException` | 422 |
+| `CredenciaisInvalidasException` | 401 |
+| `AcessoNegadoException` | 403 |
+
+O handler também trata os erros de validação com status `400`, preenchendo `campos` com a mensagem de cada campo inválido. Também respondem `400` o JSON malformado, o parâmetro ausente e o parâmetro com tipo inválido. Os demais casos são:
+- método não suportado: `405`;
+- `Content-Type` não suportado: `415`;
+- upload acima do limite: `413`;
+- rota inexistente: `404`;
+- qualquer outro erro: `500`, com log no servidor.
 
 ## 10. Fluxos de Domínio Essenciais
 
