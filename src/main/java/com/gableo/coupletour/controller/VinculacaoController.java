@@ -1,59 +1,45 @@
 package com.gableo.coupletour.controller;
 
-import org.springframework.stereotype.Controller;
+import com.gableo.coupletour.dto.VinculacaoRequestDTO;
+import com.gableo.coupletour.dto.VinculacaoStatusDTO;
+import com.gableo.coupletour.service.VinculacaoService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 
-@Controller
-@RequestMapping("/vinculacao")
+@RestController
+@RequestMapping("/api/vinculacao")
 public class VinculacaoController {
 
-    private final com.gableo.coupletour.service.VinculacaoService vinculacaoService;
+    private final VinculacaoService vinculacaoService;
 
-    public VinculacaoController(com.gableo.coupletour.service.VinculacaoService vinculacaoService) {
+    public VinculacaoController(VinculacaoService vinculacaoService) {
         this.vinculacaoService = vinculacaoService;
     }
 
     @GetMapping
-    public String exibirVinculacao(jakarta.servlet.http.HttpServletRequest request, org.springframework.ui.Model model) {
-        String publicId = (String) request.getAttribute("usuarioId");
-        model.addAttribute("usuarioNome", request.getAttribute("usuarioNome"));
-        model.addAttribute("usuarioUniqueToken", request.getAttribute("usuarioUniqueToken"));
-
-        vinculacaoService.getRelacionamentoAtivo(publicId).ifPresent(rel -> {
-            com.gableo.coupletour.model.Usuario parceiro = rel.getUsuarioA().getPublicId().equals(publicId) ? rel.getUsuarioB() : rel.getUsuarioA();
-            model.addAttribute("nomeParceiro", parceiro.getNome());
-        });
-
-        return "vinculacao";
+    public VinculacaoStatusDTO status(@RequestAttribute("usuarioId") String usuarioId) {
+        return vinculacaoService.getStatus(usuarioId);
     }
 
-    @org.springframework.web.bind.annotation.PostMapping
-    public String realizarVinculacao(@org.springframework.web.bind.annotation.RequestParam("tokenParceiro") String tokenParceiro,
-                                     jakarta.servlet.http.HttpServletRequest request,
-                                     org.springframework.web.servlet.mvc.support.RedirectAttributes redirectAttributes) {
-        String publicId = (String) request.getAttribute("usuarioId");
-        try {
-            vinculacaoService.vincular(publicId, tokenParceiro);
-            redirectAttributes.addFlashAttribute("sucesso", "Vínculo realizado com sucesso!");
-            return "redirect:/feed";
-        } catch (IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("erro", e.getMessage());
-            return "redirect:/vinculacao";
-        }
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public VinculacaoStatusDTO vincular(@RequestAttribute("usuarioId") String usuarioId,
+                                        @Valid @RequestBody VinculacaoRequestDTO dto) {
+        vinculacaoService.vincular(usuarioId, dto.tokenParceiro());
+        return vinculacaoService.getStatus(usuarioId);
     }
-    
-    @org.springframework.web.bind.annotation.PostMapping("/desvincular")
-    public String desvincular(jakarta.servlet.http.HttpServletRequest request,
-                              org.springframework.web.servlet.mvc.support.RedirectAttributes redirectAttributes) {
-        String publicId = (String) request.getAttribute("usuarioId");
-        try {
-            vinculacaoService.desvincular(publicId);
-            redirectAttributes.addFlashAttribute("sucesso", "Relacionamento desfeito com sucesso.");
-            return "redirect:/vinculacao";
-        } catch (IllegalArgumentException e) {
-            redirectAttributes.addFlashAttribute("erro", e.getMessage());
-            return "redirect:/feed";
-        }
+
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void desvincular(@RequestAttribute("usuarioId") String usuarioId) {
+        vinculacaoService.desvincular(usuarioId);
     }
 }

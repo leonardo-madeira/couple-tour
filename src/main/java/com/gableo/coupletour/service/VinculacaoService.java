@@ -3,6 +3,7 @@ package com.gableo.coupletour.service;
 import com.gableo.coupletour.exception.ConflitoException;
 import com.gableo.coupletour.exception.RecursoNaoEncontradoException;
 import com.gableo.coupletour.exception.RegraNegocioException;
+import com.gableo.coupletour.dto.VinculacaoStatusDTO;
 import com.gableo.coupletour.model.Relacionamento;
 import com.gableo.coupletour.model.Usuario;
 import com.gableo.coupletour.repository.RelacionamentoRepository;
@@ -51,6 +52,20 @@ public class VinculacaoService {
         }
 
         relacionamentoRepository.save(rel);
+    }
+
+    @Transactional(readOnly = true)
+    public VinculacaoStatusDTO getStatus(String userPublicId) {
+        Usuario usuario = usuarioRepository.findByPublicId(userPublicId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
+
+        return relacionamentoRepository.findAtivoByUser(usuario)
+                .map(rel -> {
+                    Usuario parceiro = rel.getUsuarioA().getId().equals(usuario.getId()) ? rel.getUsuarioB() : rel.getUsuarioA();
+                    return new VinculacaoStatusDTO(usuario.getUniqueToken(), true,
+                            new VinculacaoStatusDTO.Parceiro(parceiro.getPublicId(), parceiro.getNome()));
+                })
+                .orElseGet(() -> new VinculacaoStatusDTO(usuario.getUniqueToken(), false, null));
     }
 
     public java.util.Optional<Relacionamento> getRelacionamentoAtivo(String userPublicId) {
