@@ -4,6 +4,7 @@ import com.gableo.coupletour.exception.ConflitoException;
 import com.gableo.coupletour.exception.RecursoNaoEncontradoException;
 import com.gableo.coupletour.exception.RegraNegocioException;
 import com.gableo.coupletour.dto.UsuarioCadastroDTO;
+import com.gableo.coupletour.dto.UsuarioAtualizacaoDTO;
 import com.gableo.coupletour.dto.UsuarioResponseDTO;
 import com.gableo.coupletour.model.Pronome;
 import com.gableo.coupletour.model.Usuario;
@@ -60,6 +61,25 @@ public class UsuarioService {
         return usuarioRepository.findByPublicId(publicId)
                 .map(UsuarioResponseDTO::from)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
+    }
+
+    @Transactional
+    public UsuarioResponseDTO atualizar(String publicId, UsuarioAtualizacaoDTO dto) {
+        Usuario usuario = usuarioRepository.findByPublicId(publicId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
+        usuarioRepository.findByEmail(dto.email()).ifPresent(outro -> {
+            if (!outro.getPublicId().equals(publicId)) {
+                throw new ConflitoException("E-mail já cadastrado no sistema.");
+            }
+        });
+        usuario.setNome(dto.nome());
+        usuario.setEmail(dto.email());
+        usuario.setDataNascimento(dto.dataNascimento());
+        try {
+            return UsuarioResponseDTO.from(usuarioRepository.saveAndFlush(usuario));
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            throw new ConflitoException("Não foi possível salvar. Verifique se o e-mail já está cadastrado.");
+        }
     }
 
     private String gerarUniqueTokenUnico() {
